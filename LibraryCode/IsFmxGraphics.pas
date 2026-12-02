@@ -35,6 +35,10 @@ Type
     Class Procedure DrawElipse(ALocationRect: TRectf; ACanvas: TCanvas;
       AColor: TAlphaColor = TAlphaColorRec.Black; AThickness: Single = 5;
       ATransparency: Single = 0.5; ASolid: Boolean = true);
+    Class Procedure DrawRect(ALocationRect: TRectf; ACanvas: TCanvas;
+      ASide: Integer = 0; AColor: TAlphaColor = TAlphaColorRec.Black;
+      AThickness: Single = 5; ATransparency: Single = 0.5;
+      ASolid: Boolean = true);
     Class Function LocationAsDraw(AMouseLocation: TPointf;
       ACanvas: TCanvas): TPointf;
     Class Function LocationAsMouse(ADrawLocation: TPointf;
@@ -53,13 +57,15 @@ Type
   Public
 
     Class Function GetScale(ACanvas: TCanvas;
-      ALocationList: TList<RNavigateLongLat>; Var Origin: RNavigateLongLat;
-      Out CenterOffset: TPointf): TPointf;
+      ALocationList: TList<RNavigateLongLat>;
+
+      Var Origin: RNavigateLongLat; Out CenterOffset: TPointf): TPointf;
     Class Procedure RelocateNavPointFromMapRef(Var ALatLongLocationRef
       : RNavigateLongLat; AScaleOfMap, ANewPosCanvas, AOrigRefOffset: TPointf);
     Class Procedure DrawLocationsOnCanvas(ACanvas: TCanvas;
       ALocationList: TList<RNavigateLongLat>; AOrigin: RNavigateLongLat;
       AScale, ACenterOffset: TPointf; AAddScale: Integer = 1 { Horizontal };
+
       Const AHdr: String = ''; AIgnorJitterMeters: Single = 25.0);
   End;
 
@@ -154,6 +160,7 @@ end;
 class procedure TNavGraphics.DrawLocationsOnCanvas(ACanvas: TCanvas;
   ALocationList: TList<RNavigateLongLat>; AOrigin: RNavigateLongLat;
   AScale, ACenterOffset: TPointf; AAddScale: Integer = 1 { Horizontal };
+
   Const AHdr: String = ''; AIgnorJitterMeters: Single = 25.0);
 // Takes a list of Lat/Long Records and plots the values on a canvas.
 // Accepts a Header Text, A scale bar V/H option.
@@ -291,8 +298,9 @@ begin
 end;
 
 class function TNavGraphics.GetScale(ACanvas: TCanvas;
-  ALocationList: TList<RNavigateLongLat>; Var Origin: RNavigateLongLat;
-  Out CenterOffset: TPointf): TPointf;
+  ALocationList: TList<RNavigateLongLat>;
+
+  Var Origin: RNavigateLongLat; Out CenterOffset: TPointf): TPointf;
 // Takes a list of Lat/Long Records and a canvas and returns the degrees to pixel scale factors required to plot the points. It also returns the center of the points provided as Pixels (CenterOffset) and Lat/Long (Origin)
 
 Var
@@ -425,6 +433,7 @@ end;
 { TIsGraphics }
 
 class procedure TIsGraphics.AddText(ACanvas: TCanvas; ATxt: String;
+
   const AFractionFromTop, AFractionPerLine: Single;
   AAlignment: TTextAlign = TTextAlign.Center; ADoFill: Boolean = true;
   ADoStroke: Boolean = False);
@@ -440,7 +449,8 @@ begin
     ScaledWidth := ACanvas.width;
     ScaledHeight := ACanvas.height;
     if CanvasScale > 1 then
-    Begin // no idea why but seems to be required Scale < 1 on Pocket Neo
+    Begin
+      // no idea why but seems to be required Scale < 1 on Pocket Neo
       ScaledHeight := ScaledHeight / CanvasScale;
       ScaledWidth := ScaledWidth / CanvasScale;
     End;
@@ -567,7 +577,7 @@ begin
         ACanvas.FillPath(Path, ATransparency, PaintBrush);
       ACanvas.DrawPath(Path, ATransparency, StrokeBrush);
       ACanvas.EndScene;
-     finally
+    finally
       Path.Free;
     end;
   Finally
@@ -577,7 +587,9 @@ begin
 end;
 
 class procedure TIsGraphics.DrawHorizontalScaleBar(ACanvas: TCanvas;
-  ABar: Single; AOrigin: TPointf; const ATxt: String);
+  ABar: Single; AOrigin: TPointf;
+
+  const ATxt: String);
 Var
   PathD: TPathData;
   // PathO: TPath;
@@ -604,7 +616,8 @@ begin
       Nxt.Offset(ABar / 2 - PathRect.width / 2 - PathRect.height / 4, 0.0);
       // To Start of text
       PathD.LineTo(Nxt);
-      Nxt.Offset(PathRect.width + PathRect.height / 2, 0.0); // To End of Text
+      Nxt.Offset(PathRect.width + PathRect.height / 2, 0.0);
+      // To End of Text
       PathD.MoveTo(Nxt);
       Nxt.Offset(ABar / 2 - (PathRect.width + PathRect.height) / 2, 0.0);
       // To End of text
@@ -636,8 +649,74 @@ begin
   end;
 end;
 
+class procedure TIsGraphics.DrawRect(ALocationRect: TRectf; ACanvas: TCanvas;
+  ASide: Integer; AColor: TAlphaColor; AThickness, ATransparency: Single;
+  ASolid: Boolean);
+Var
+  StrokeBrush: TStrokeBrush;
+  PaintBrush: TBrush;
+  Path: TPathData;
+begin
+  if ACanvas = nil then
+    Exit;
+
+  StrokeBrush := TStrokeBrush.Create(TBrushKind.Solid, AColor);
+  if ASolid then
+    PaintBrush := TBrush.Create(TBrushKind.Solid, AColor)
+  else
+    PaintBrush := nil;
+  Try
+    StrokeBrush.Thickness := AThickness;
+    Path := TPathData.Create;
+    try
+      Case ASide of
+        0:
+          Path.AddRectangle(ALocationRect, 0, 0, [], TCornerType.Round);
+        1:
+          Begin
+            Path.MoveTo(ALocationRect.TopLeft);
+            Path.LineTo(TPointf.Create(ALocationRect.Right, ALocationRect.Top));
+          End;
+        2:
+          Begin
+            Path.MoveTo((TPointf.Create(ALocationRect.Right,
+              ALocationRect.Top)));
+            Path.LineTo(ALocationRect.BottomRight);
+          End;
+        3:
+          Begin
+            Path.MoveTo((TPointf.Create(ALocationRect.Left,
+              ALocationRect.Bottom)));
+            Path.LineTo(ALocationRect.BottomRight);
+          End;
+        4:
+          Begin
+            Path.MoveTo((TPointf.Create(ALocationRect.Left,
+              ALocationRect.Bottom)));
+            Path.LineTo(ALocationRect.TopLeft);
+          End;
+      else
+        Path.AddRectangle(ALocationRect, 0, 0, [], TCornerType.Round);
+      End;
+
+      ACanvas.BeginScene;
+      if ASolid then
+        ACanvas.FillPath(Path, ATransparency, PaintBrush);
+      ACanvas.DrawPath(Path, ATransparency, StrokeBrush);
+      ACanvas.EndScene;
+    finally
+      Path.Free;
+    end;
+  Finally
+    StrokeBrush.Free;
+    PaintBrush.Free;
+  End;
+end;
+
 Class Procedure TIsGraphics.DrawVerticalScaleBar(ACanvas: TCanvas; ABar: Single;
-  AOrigin: TPointf; Const ATxt: String);
+  AOrigin: TPointf;
+
+  Const ATxt: String);
 Var
   PathD: TPathData;
   // PathO: TPath;
@@ -663,7 +742,8 @@ begin
       Nxt.Offset(0.0, ABar / 2 - PathRect.width / 2 - PathRect.height / 4);
       // To Start of text
       PathD.LineTo(Nxt);
-      Nxt.Offset(0.0, PathRect.width + PathRect.height / 2); // To End of Text
+      Nxt.Offset(0.0, PathRect.width + PathRect.height / 2);
+      // To End of Text
       PathD.MoveTo(Nxt);
       Nxt.Offset(0.0, ABar / 2 - (PathRect.width + PathRect.height) / 2);
       // To End of text
@@ -745,6 +825,7 @@ begin
 end;
 
 class procedure TIsGraphics.RectangleToPath(APath: TPathData;
+
   const ARect: TRectf);
 Var
   Nxt: TPointf;
@@ -803,7 +884,9 @@ end;
 class Function TIsGraphics.SizeCanvasFont(ACanvas: TCanvas;
   ALengthLimit, AHeightLimit: Single; ATxt: String): TRectf;
 // Adjusts Font size of given text to fit given limits
-{ Sub } procedure Resize(Var AHght, ALenth: Single);
+{ Sub } procedure Resize(
+
+    Var AHght, ALenth: Single);
   Begin
     AHght := ACanvas.TextHeight(ATxt);
     ALenth := ACanvas.TextWidth(ATxt);
